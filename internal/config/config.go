@@ -73,11 +73,23 @@ func GetDefaultLoggerConfig() (*loglib.Config, error) {
 	return cfg, nil
 }
 
-func Load(ctx context.Context, logger log.Logger) (*Config, error) {
-	var cfg Config
-	if err := configlib.Load(
-		ctx,
-		&cfg,
+type overrides struct {
+	ListenInterface string
+}
+
+type Overrides func(*overrides)
+
+func WithListenInterface(listenInterface string) Overrides {
+	return func(o *overrides) {
+		if listenInterface == "" {
+			return
+		}
+		o.ListenInterface = listenInterface
+	}
+}
+
+func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, error) {
+	ctrl, err := configlib.NewController[Config](
 		configlib.WithEnvPrefix(strings.ToUpper(appName)),
 		configlib.WithAppName(appName),
 		configlib.WithValidationRules(
@@ -87,11 +99,34 @@ func Load(ctx context.Context, logger log.Logger) (*Config, error) {
 			)...,
 		),
 		configlib.WithLogger(logger),
-	); err != nil {
+	)
+	if err != nil {
 		return nil, errorc.With(
 			errors.ErrCannotLoadConfig,
 			errorc.Error(keys.Cause, err),
 		)
+	}
+
+	var cfg Config
+	if err := ctrl.Load(ctx, &cfg); err != nil {
+		return nil, errorc.With(
+			errors.ErrCannotLoadConfig,
+			errorc.Error(keys.Cause, err),
+		)
+	}
+
+	var resolvedOverrides overrides
+	for _, override := range o {
+		override(&resolvedOverrides)
+	}
+
+	if applyOverrides(&cfg, &resolvedOverrides) {
+		if err := ctrl.Validate(ctx, &cfg); err != nil {
+			return nil, errorc.With(
+				errors.ErrCannotLoadConfig,
+				errorc.Error(keys.Cause, err),
+			)
+		}
 	}
 
 	if err := cfg.Validate(ctx); err != nil {
@@ -99,4 +134,17 @@ func Load(ctx context.Context, logger log.Logger) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+func applyOverrides(cfg *Config, overrides *overrides) bool {
+	if overrides == nil {
+		return false
+	}
+
+	if overrides.ListenInterface != "" {
+		cfg.Runtime.E2EngineListenInterface = overrides.ListenInterface
+		return true
+	}
+
+	return false
 }

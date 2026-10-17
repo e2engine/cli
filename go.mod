@@ -46,3 +46,9 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.60.1 // indirect
 )
+
+replace github.com/e2engine/core => ../core
+
+replace github.com/e2engine/repository => ../repository
+
+replace github.com/e2engine/runner-local => ../runner-local

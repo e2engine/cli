@@ -8,6 +8,7 @@ import (
 
 	coreapi "github.com/e2engine/core/api"
 	"github.com/e2engine/core/execute"
+	coreaddress "github.com/e2engine/core/execute/address"
 	corecall "github.com/e2engine/core/execute/call"
 	corepersist "github.com/e2engine/core/execute/persist"
 	"github.com/e2engine/core/execute/runtime"
@@ -36,6 +37,8 @@ const appName = "e2engine"
 
 type settings struct {
 	buildRunner bool
+	listenInterface string
+	hosts           map[string]string
 }
 
 type option func(*settings)
@@ -43,6 +46,26 @@ type option func(*settings)
 func withRunner() option {
 	return func(s *settings) {
 		s.buildRunner = true
+	}
+}
+
+func withListenInterface(li string) option {
+	return func(s *settings) {
+		if li == "" {
+			return
+		}
+
+		s.listenInterface = li
+	}
+}
+
+func withHosts(hosts map[string]string) option {
+	return func(s *settings) {
+		if len(hosts) == 0 {
+			return
+		}
+
+		s.hosts = hosts
 	}
 }
 
@@ -60,7 +83,9 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 		}
 	}()
 
-	cfg, err := LoadConfig(ctx)
+	configOverrides := &overrides{listenInterface: o.listenInterface}
+
+	cfg, err := LoadConfig(ctx, configOverrides)
 	if err != nil {
 		buildErr = err
 		return
@@ -103,7 +128,12 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 				sender,
 			)
 
-			rLauncher = runnerprocess.NewLauncher(cfg.Transport.Address, logger)
+			rLauncher = runnerprocess.NewLauncher(
+				cfg.Transport.Address,
+				logger,
+				cfg.Runtime.E2EngineListenInterface,
+				o.hosts,
+			)
 		}
 
 		scheduler, err = buildSchedulerService(schedulerJobs)
@@ -118,6 +148,7 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 				logger,
 				repositories,
 				runnerJobs,
+				o.hosts,
 			)
 			if err != nil {
 				buildErr = err
@@ -149,12 +180,20 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 	), nil
 }
 
-func LoadConfig(ctx context.Context) (*config.Config, error) {
+type ConfigOverrides struct {
+	ListenInterface string
+}
+
+func LoadConfig(ctx context.Context, o *ConfigOverrides) (*config.Config, error) {
 	// TODO: capture log message and add to log after it is initialized.
 	configLogger, _ := corelog.NewSilentLogger()
 	defer configLogger.Close()
 
-	cfg, err := config.Load(ctx, configLogger)
+	if o == nil {
+		o = &ConfigOverrides{}
+	}
+
+	cfg, err := config.Load(ctx, configLogger, config.WithListenInterface(o.listenInterface))
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +229,7 @@ func BuildRunnerService(
 	logger corelog.Logger,
 	repositories coreapi.Repositories,
 	tests <-chan execute.TestJob,
+	hostsMapping map[string]string,
 ) (RunnerService, error) {
 	stateUpdater := buildStateUpdaterService(
 		repositories.TestExecution,
@@ -198,12 +238,21 @@ func BuildRunnerService(
 
 	routerProvider := corerouter.NewProvider()
 	callStoreFactory := corecall.NewStoreFactory()
-	serviceProvider := coreservice.NewProvider(cfg.Runtime.ServiceProvider, logger)
+	addressResolver, err := coreaddress.NewResolver(hostsMapping)
+	if err != nil {
+		return nil, err
+	}
+	serviceProvider := coreservice.NewProvider(
+		cfg.Runtime.ServiceProvider,
+		logger,
+		addressResolver,
+	)
 
 	testWorker := coreworker.NewWorker(
 		cfg.Runner.Worker,
 		logger,
 		serviceProvider.GetGRPCMethodResolver(),
+		addressResolver,
 	)
 
 	environment := runtime.NewEnvironmentController(

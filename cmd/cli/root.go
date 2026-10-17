@@ -137,7 +137,29 @@ func runWithService(
 	startTime := time.Now()
 	ctx := cmd.Context()
 
-	s, err := provider.Get(ctx)
+	serviceBuildParams := &service.BuildServiceParams{}
+
+	if cmd.Flag("listen-interface").Changed {
+		listenInterface, err := cmd.Flags().GetString("listen-interface")
+		if err != nil {
+			return err
+		}
+
+		serviceBuildParams.ListenInterface = listenInterface
+	}
+
+	hosts, err := cmd.Flags().GetStringArray("host")
+	if err != nil {
+		return err
+	}
+
+	hostsMapping, err := parseHostMappings(hosts)
+	if err != nil {
+		return err
+	}
+	serviceBuildParams.Hosts = hostsMapping
+
+	s, err := provider.Get(ctx, serviceBuildParams)
 	if err != nil {
 		return errorc.With(errors.ErrCannotInitializeService, errorc.Error(keys.Cause, err))
 	}
@@ -180,4 +202,31 @@ func withDefaultOutputFormat(
 	}
 
 	return result
+}
+
+func parseHostMappings(values []string) (map[string]string, error) {
+	hosts := make(map[string]string, len(values))
+
+	for _, value := range values {
+		from, to, ok := strings.Cut(value, "=")
+		if !ok || from == "" || to == "" {
+			return nil, errorc.With(
+				errors.ErrInvalidHostMapping,
+				errorc.String(keys.Value, value),
+				errorc.String(keys.Validation, "expected hostname=address"),
+			)
+		}
+
+		if _, exists := hosts[from]; exists {
+			return nil, errorc.With(
+				errors.ErrInvalidHostMapping,
+				errorc.String(keys.HostnameMappingFrom, from),
+				errorc.String(keys.Validation, "duplicate hostname mapping"),
+			)
+		}
+
+		hosts[from] = to
+	}
+
+	return hosts, nil
 }

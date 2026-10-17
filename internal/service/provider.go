@@ -29,12 +29,21 @@ func NewProviderWithRunner() *Provider {
 	}
 }
 
-func (p *Provider) Get(ctx context.Context) (*Service, error) {
+type BuildServiceParams struct {
+	ListenInterface string
+	Hosts           map[string]string
+}
+
+func (p *Provider) Get(ctx context.Context, params *BuildServiceParams) (*Service, error) {
 	p.once.Do(func() {
 		var opts []option
+
 		if p.buildRunner {
 			opts = append(opts, withRunner())
 		}
+
+		opts = applyParams(opts, params)
+
 		p.app, p.err = build(ctx, opts...)
 	})
 
@@ -43,6 +52,22 @@ func (p *Provider) Get(ctx context.Context) (*Service, error) {
 	}
 
 	return p.app, nil
+}
+
+func applyParams(opts []option, params *BuildServiceParams) []option {
+	if params == nil {
+		return opts
+	}
+
+	if params.ListenInterface != "" {
+		opts = append(opts, withListenInterface(params.ListenInterface))
+	}
+
+	if len(params.Hosts) > 0 {
+		opts = append(opts, withHosts(params.Hosts))
+	}
+
+	return opts
 }
 
 func (p *Provider) Close() error {

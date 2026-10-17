@@ -16,4 +16,5 @@ var (
 	ErrExecutionNotPassed        = errorc.New("execution did not pass")
 	ErrUnexpectedExecutionStatus = errorc.New("unexpected execution status")
 	ErrExecutionCheckTimeout     = errorc.New("execution check timed out")
+	ErrInvalidHostMapping          = errorc.New("invalid host mapping")
 )

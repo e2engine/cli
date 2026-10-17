@@ -45,6 +45,6 @@ func run() int {
 }
 
 type serviceProvider interface {
-	Get(ctx context.Context) (*service.Service, error)
+	Get(ctx context.Context, params *service.BuildServiceParams) (*service.Service, error)
 	Close() error
 }
