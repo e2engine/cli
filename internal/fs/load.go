@@ -2,6 +2,7 @@ package fs
 
 import (
 	"encoding/json"
+	nativeerrors "errors"
 	"path/filepath"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func Load[E model.Entity](path string) (*E, error) {
+func Load[E model.Entity](path string, kind model.EntityKind) (*E, error) {
 	data, err := util.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -24,13 +25,13 @@ func Load[E model.Entity](path string) (*E, error) {
 
 	switch ext {
 	case ".yaml", ".yml":
-		if err := yaml.Unmarshal(data, e); err != nil {
-			return nil, err
+		if errYAML := yaml.Unmarshal(data, e); errYAML != nil {
+			return nil, handleYAMLUnmarshalError(errYAML, kind)
 		}
 
 	case ".json":
-		if err := json.Unmarshal(data, e); err != nil {
-			return nil, err
+		if errJSON := json.Unmarshal(data, e); errJSON != nil {
+			return nil, handleJSONUnmarshalError(errJSON, kind)
 		}
 
 	default:
@@ -42,4 +43,54 @@ func Load[E model.Entity](path string) (*E, error) {
 	}
 
 	return e, nil
+}
+
+func handleYAMLUnmarshalError(err error, kind model.EntityKind) error {
+	if err == nil {
+		return nil
+	}
+
+	var typeErr *yaml.TypeError
+	if ok := nativeerrors.As(err, &typeErr); ok {
+		return errorc.With(
+			errors.ErrInvalidSpec,
+			errorc.String(keys.SpecKind, string(kind)),
+			errorc.String(keys.Validation, strings.Join(typeErr.Errors, ", ")),
+		)
+	}
+
+	return errorc.With(
+		errors.ErrInvalidSpec,
+		errorc.String(keys.SpecKind, string(kind)),
+		errorc.String(keys.Validation, err.Error()),
+	)
+}
+
+func handleJSONUnmarshalError(err error, kind model.EntityKind) error {
+	if err == nil {
+		return nil
+	}
+
+	if typeErr, ok := nativeerrors.AsType[*json.UnmarshalTypeError](err); ok {
+		if typeErr.Field == "" {
+			return errorc.With(
+				errors.ErrInvalidSpec,
+				errorc.String(keys.SpecKind, string(kind)),
+				errorc.String(keys.Validation, typeErr.Error()),
+			)
+		}
+
+		return errorc.With(
+			errors.ErrInvalidSpec,
+			errorc.String(keys.SpecKind, string(kind)),
+			errorc.String(keys.Fields, typeErr.Field),
+			errorc.String(keys.Validation, typeErr.Error()),
+		)
+	}
+
+	return errorc.With(
+		errors.ErrInvalidSpec,
+		errorc.String(keys.SpecKind, string(kind)),
+		errorc.String(keys.Validation, err.Error()),
+	)
 }

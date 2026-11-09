@@ -17,10 +17,12 @@ builds:
     ldflags:
       - >-
         -s -w
-        -X github.com/e2engine/cli/internal/command/version.version={{.Version}}
+        -X main.version={{.Version}}
         -X github.com/e2engine/cli/internal/command/version.buildTime={{.Date}}
         -X github.com/e2engine/cli/internal/command/version.gitCommit={{.Commit}}
         -X github.com/e2engine/cli/internal/command/version.gitTreeState=clean
+        -X main.buildProfile=production
+        -X github.com/e2engine/telemetry-go.defaultBaseURL=https://telemetry.e2engine.dev
 
 dockers_v2:
   - images:

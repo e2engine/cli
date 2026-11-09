@@ -122,6 +122,10 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.Scheduler == nil {
 		t.Error("Scheduler = nil, want default config")
 	}
+
+	if cfg.Telemetry == nil {
+		t.Error("Telemetry = nil, want default config")
+	}
 }
 
 func TestLoad_OutputListMaxSizeFromEnvironment(t *testing.T) {

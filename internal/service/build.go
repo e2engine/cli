@@ -24,6 +24,7 @@ import (
 	repository "github.com/e2engine/repository/sqlite"
 	runnerapi "github.com/e2engine/runner-local/api"
 	runnerconfig "github.com/e2engine/runner-local/pkg/config"
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/ygrebnov/errorc"
 	"github.com/ygrebnov/log"
 
@@ -83,7 +84,7 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 		}
 	}()
 
-	configOverrides := &overrides{listenInterface: o.listenInterface}
+	configOverrides := &ConfigOverrides{ListenInterface: o.listenInterface}
 
 	cfg, err := LoadConfig(ctx, configOverrides)
 	if err != nil {
@@ -120,6 +121,7 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 
 		if cfg.Transport != nil && cfg.Transport.Kind == transport.KindSocket {
 			sender := socket.NewSender(
+				cfg.Transport.Socket,
 				cfg.Transport.Address,
 			)
 
@@ -168,6 +170,12 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 		return
 	}
 
+	telemetry, err := buildTelemetryService(ctx, cfg.Telemetry, logger)
+	if err != nil {
+		buildErr = err
+		return
+	}
+
 	return newService(
 		cfg,
 		logger,
@@ -177,6 +185,7 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 		rLauncher,
 		producer,
 		schedulerJobs,
+		telemetry,
 	), nil
 }
 
@@ -193,7 +202,7 @@ func LoadConfig(ctx context.Context, o *ConfigOverrides) (*config.Config, error)
 		o = &ConfigOverrides{}
 	}
 
-	cfg, err := config.Load(ctx, configLogger, config.WithListenInterface(o.listenInterface))
+	cfg, err := config.Load(ctx, configLogger, config.WithListenInterface(o.ListenInterface))
 	if err != nil {
 		return nil, err
 	}
@@ -236,14 +245,14 @@ func BuildRunnerService(
 		repositories.TestSuiteExecution,
 	)
 
-	routerProvider := corerouter.NewProvider()
-	callStoreFactory := corecall.NewStoreFactory()
+	routerProvider := corerouter.NewProvider(cfg.Runtime.Router)
+	callStoreFactory := corecall.NewStoreFactory(cfg.Runner.Calls)
 	addressResolver, err := coreaddress.NewResolver(hostsMapping)
 	if err != nil {
 		return nil, err
 	}
 	serviceProvider := coreservice.NewProvider(
-		cfg.Runtime.ServiceProvider,
+		cfg.Runtime.Service,
 		logger,
 		addressResolver,
 	)
@@ -363,4 +372,31 @@ func buildCoreService(
 		repositories,
 		opts...,
 	)
+}
+
+func buildTelemetryService(
+	ctx context.Context,
+	cfg *telemetryclient.Config,
+	logger corelog.Logger,
+) (TelemetryClient, error) {
+	client, err := telemetryclient.NewClient(cfg)
+	if err != nil {
+		logger.Debug(
+			"failed to construct telemetry client",
+			log.Err(keys.Cause, err),
+		)
+
+		return nil, nil
+	}
+
+	if errInit := client.Initialize(ctx); errInit != nil {
+		logger.Debug(
+			"failed to initialize telemetry client",
+			log.Err(keys.Cause, errInit),
+		)
+
+		return nil, nil
+	}
+
+	return client, nil
 }

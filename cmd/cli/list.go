@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/spf13/cobra"
 
 	environmentcommand "github.com/e2engine/cli/internal/command/environment"
@@ -21,10 +22,11 @@ func newGetEnvironmentsCommand(provider serviceProvider, outputSettings *output.
 	)
 
 	cmd := &cobra.Command{
-		Use:     "environments",
-		Aliases: []string{"envs"},
-		Short:   "Display environments list",
-		Args:    cobra.NoArgs,
+		Use:         "environments",
+		Aliases:     []string{"envs"},
+		Short:       "Display environments list",
+		Args:        cobra.NoArgs,
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationEnvironmentList),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")
@@ -82,9 +84,10 @@ func newGetTestsCommand(provider serviceProvider, outputSettings *output.Setting
 	)
 
 	cmd := &cobra.Command{
-		Use:   "tests",
-		Short: "Display tests list",
-		Args:  cobra.NoArgs,
+		Use:         "tests",
+		Short:       "Display tests list",
+		Args:        cobra.NoArgs,
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationTestList),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")
@@ -142,9 +145,10 @@ func newGetTestSuitesCommand(provider serviceProvider, outputSettings *output.Se
 	)
 
 	cmd := &cobra.Command{
-		Use:   "testsuites",
-		Short: "Display test suites list",
-		Args:  cobra.NoArgs,
+		Use:         "testsuites",
+		Short:       "Display test suites list",
+		Args:        cobra.NoArgs,
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationSuiteList),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")

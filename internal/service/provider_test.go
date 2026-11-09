@@ -30,12 +30,12 @@ func TestProvider_Get_ReturnsCachedError(t *testing.T) {
 
 	provider := NewProvider()
 
-	_, err1 := provider.Get(ctx)
+	_, err1 := provider.Get(ctx, nil)
 	if err1 == nil {
 		t.Fatal("first Get() error = nil, want error")
 	}
 
-	_, err2 := provider.Get(context.Background())
+	_, err2 := provider.Get(context.Background(), nil)
 	if err2 == nil {
 		t.Fatal("second Get() error = nil, want error")
 	}

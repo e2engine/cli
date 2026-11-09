@@ -47,12 +47,14 @@ func Run(
 		logger,
 		repositories,
 		runnerJobs,
+		hosts,
 	)
 	if err != nil {
 		return err
 	}
 
 	receiver := socket.NewReceiver(
+		cfg.Transport.Socket,
 		cfg.Transport.Address,
 	)
 

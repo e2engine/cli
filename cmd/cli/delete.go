@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/spf13/cobra"
 
 	environmentcommand "github.com/e2engine/cli/internal/command/environment"
@@ -34,10 +35,11 @@ func newDeleteCommand(provider serviceProvider, outputSettings *output.Settings)
 
 func newDeleteEnvironmentCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "environment <ref>",
-		Aliases: []string{"env"},
-		Short:   "Delete an environment by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "environment <ref>",
+		Aliases:     []string{"env"},
+		Short:       "Delete an environment by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationEnvironmentDelete),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")
@@ -67,10 +69,11 @@ func newDeleteEnvironmentCommand(provider serviceProvider, outputSettings *outpu
 
 func newDeleteTestCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "test <ref>",
-		Aliases: []string{"t"},
-		Short:   "Delete a test by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "test <ref>",
+		Aliases:     []string{"t"},
+		Short:       "Delete a test by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationTestDelete),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")
@@ -100,10 +103,11 @@ func newDeleteTestCommand(provider serviceProvider, outputSettings *output.Setti
 
 func newDeleteTestSuiteCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "testsuite <ref>",
-		Aliases: []string{"ts"},
-		Short:   "Delete a test suite by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "testsuite <ref>",
+		Aliases:     []string{"ts"},
+		Short:       "Delete a test suite by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationSuiteDelete),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")

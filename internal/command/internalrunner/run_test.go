@@ -26,7 +26,7 @@ func TestRun_ContextCanceled(t *testing.T) {
 	errCh := make(chan error, 1)
 
 	go func() {
-		errCh <- Run(ctx)
+		errCh <- Run(ctx, "127.0.0.1", map[string]string{})
 	}()
 
 	waitForListener(t, ctx, address)
@@ -65,7 +65,7 @@ func TestRun_AddressAlreadyInUse(t *testing.T) {
 	)
 	defer cancel()
 
-	if err := Run(ctx); err == nil {
+	if err := Run(ctx, "127.0.0.1", map[string]string{}); err == nil {
 		t.Fatal("Run() error = nil, want non-nil")
 	}
 }
@@ -86,12 +86,17 @@ func TestRun_EndMessage(t *testing.T) {
 	errCh := make(chan error, 1)
 
 	go func() {
-		errCh <- Run(ctx)
+		errCh <- Run(ctx, "127.0.0.1", map[string]string{})
 	}()
 
 	waitForListener(t, ctx, address)
 
-	sender := socket.NewSender(address)
+	socketConfig := &transport.SocketConfig{
+		MaxMessageSize: 10 << 3,
+		ReadTimeout:    time.Second * 5,
+		WriteTimeout:   time.Second * 5,
+	}
+	sender := socket.NewSender(socketConfig, address)
 
 	if err := sender.Send(
 		ctx,

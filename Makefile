@@ -61,6 +61,9 @@ ifeq ($(GOARCH), x86_64)
 	override GOARCH = amd64
 endif
 
+BUILD_PROFILE ?= development
+TELEMETRY_BASE_URL ?= http://127.0.0.1:3000
+
 .PHONY: build-cli
 build-cli:
 	@echo "Building E2Engine CLI..."
@@ -68,10 +71,12 @@ build-cli:
 	@rm -f $(BIN_PATH)/e2engine-*
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build \
 		-ldflags "-s -w \
-		-X $(VERSION_PKG).version=$(VERSION) \
+		-X main.version=$(VERSION) \
 		-X $(VERSION_PKG).buildTime=$(BUILD_TIME) \
 		-X $(VERSION_PKG).gitCommit=$(GIT_COMMIT) \
-		-X $(VERSION_PKG).gitTreeState=$(GIT_TREE_STATE)" \
+		-X $(VERSION_PKG).gitTreeState=$(GIT_TREE_STATE) \
+		-X main.buildProfile=$(BUILD_PROFILE) \
+		-X github.com/e2engine/telemetry-go.defaultBaseURL=$(TELEMETRY_BASE_URL)" \
 		-o $(BIN_PATH)/e2engine-$(GOOS)-$(GOARCH)$(shell [ "$(GOOS)" = windows ] && echo .exe) \
 		./cmd/cli
 
@@ -82,10 +87,12 @@ build-image:
 	@mkdir -p $(BIN_PATH)/linux/$(GOARCH)
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(GOARCH) go build \
 		-ldflags "-s -w \
-		-X $(VERSION_PKG).version=$(VERSION) \
+		-X main.version=$(VERSION) \
 		-X $(VERSION_PKG).buildTime=$(BUILD_TIME) \
 		-X $(VERSION_PKG).gitCommit=$(GIT_COMMIT) \
-		-X $(VERSION_PKG).gitTreeState=$(GIT_TREE_STATE)" \
+		-X $(VERSION_PKG).gitTreeState=$(GIT_TREE_STATE) \
+		-X main.buildProfile=$(BUILD_PROFILE) \
+        -X github.com/e2engine/telemetry-go.defaultBaseURL=$(TELEMETRY_BASE_URL)" \
 		-o $(BIN_PATH)/linux/$(GOARCH)/e2engine \
 		./cmd/cli
 	@docker buildx build \

@@ -12,6 +12,7 @@ import (
 	"github.com/e2engine/core/transport"
 	dbconfig "github.com/e2engine/repository/sqlite/config"
 	runnerconfig "github.com/e2engine/runner-local/pkg/config"
+	telemetry "github.com/e2engine/telemetry-go"
 	configlib "github.com/ygrebnov/config"
 	"github.com/ygrebnov/errorc"
 	loglib "github.com/ygrebnov/log"
@@ -31,7 +32,8 @@ type Config struct {
 	Runtime   *runtimeconfig.Config `json:"runtime" yaml:"runtime" default:"dive" validateElem:"omitempty"`
 	Scheduler *scheduler.Config     `json:"scheduler" yaml:"scheduler" default:"dive" validateElem:"omitempty"`
 	Runner    *runnerconfig.Config  `json:"runner" yaml:"runner" default:"dive" validateElem:"omitempty"`
-	Transport *transport.Config     `json:"transport,omitempty" yaml:"transport,omitempty" validateElem:"omitempty"`
+	Transport *transport.Config     `json:"transport,omitempty" yaml:"transport,omitempty" default:"dive" validateElem:"omitempty"`
+	Telemetry *telemetry.Config     `json:"telemetry,omitempty" yaml:"telemetry,omitempty" default:"dive"`
 }
 
 func (c *Config) Validate(ctx context.Context) error {
@@ -120,8 +122,8 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 		override(&resolvedOverrides)
 	}
 
-	if applyOverrides(&cfg, &resolvedOverrides) {
-		if err := ctrl.Validate(ctx, &cfg); err != nil {
+	if applyOverrides(ctrl, &resolvedOverrides) {
+		if err := ctrl.Validate(ctx); err != nil {
 			return nil, errorc.With(
 				errors.ErrCannotLoadConfig,
 				errorc.Error(keys.Cause, err),
@@ -136,13 +138,13 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 	return &cfg, nil
 }
 
-func applyOverrides(cfg *Config, overrides *overrides) bool {
+func applyOverrides(ctrl *configlib.Controller[Config], overrides *overrides) bool {
 	if overrides == nil {
 		return false
 	}
 
 	if overrides.ListenInterface != "" {
-		cfg.Runtime.E2EngineListenInterface = overrides.ListenInterface
+		ctrl.Set("Runtime.E2EngineListenInterface", overrides.ListenInterface)
 		return true
 	}
 

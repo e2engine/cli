@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/e2engine/core/model"
@@ -85,7 +86,7 @@ version: 1.0.0
 		t.Run(tt.name, func(t *testing.T) {
 			path := writeFile(t, tt.filename, tt.content)
 
-			got, err := fs.Load[model.Environment](path)
+			got, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
@@ -112,19 +113,44 @@ version: 1.0.0
 
 func TestLoad_InvalidContent(t *testing.T) {
 	tests := []struct {
-		name     string
-		filename string
-		content  string
+		name            string
+		filename        string
+		content         string
+		expectedMessage string
 	}{
 		{
-			name:     "invalid yaml",
-			filename: "environment.yaml",
-			content:  "name: [",
+			name:            "invalid yaml syntax",
+			filename:        "environment.yaml",
+			content:         "name: [",
+			expectedMessage: "invalid spec, spec.kind: environment, validation:",
 		},
 		{
-			name:     "invalid json",
+			name:     "invalid yaml field type",
+			filename: "environment.yml",
+			content:  "spec:\n  services:\n    - e2engine_port: not-a-port\n",
+			expectedMessage: "invalid spec, spec.kind: environment, " +
+				"validation: line 3: cannot unmarshal !!str `not-a-port` into int",
+		},
+		{
+			name:            "invalid json syntax",
+			filename:        "environment.json",
+			content:         `{"name":`,
+			expectedMessage: "invalid spec, spec.kind: environment, validation:",
+		},
+		{
+			name:     "invalid json field type",
 			filename: "environment.json",
-			content:  `{"name":`,
+			content:  `{"spec":{"services":[{"e2engine_port":"not-a-port"}]}}`,
+			expectedMessage: "invalid spec, spec.kind: environment, " +
+				"fields: spec.services.0.e2engine_port, " +
+				"validation: json: cannot unmarshal string into " +
+				"Go struct field Environment.spec.services.0.e2engine_port of type int",
+		},
+		{
+			name:            "invalid json root type",
+			filename:        "environment.json",
+			content:         `[]`,
+			expectedMessage: "invalid spec, spec.kind: environment, validation: json: cannot unmarshal array",
 		},
 	}
 
@@ -132,12 +158,22 @@ func TestLoad_InvalidContent(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			path := writeFile(t, tt.filename, tt.content)
 
-			got, err := fs.Load[model.Environment](path)
-			if err == nil {
-				t.Fatal("Load() error = nil, want error")
+			got, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
+
+			if !errors.Is(err, coreerrors.ErrInvalidSpec) {
+				t.Fatalf("Load() error = %v, want ErrInvalidSpec", err)
 			}
+
 			if got != nil {
 				t.Errorf("Load() = %#v, want nil", got)
+			}
+
+			if !strings.Contains(err.Error(), tt.expectedMessage) {
+				t.Errorf(
+					"Load() error = %q, want to contain %q",
+					err.Error(),
+					tt.expectedMessage,
+				)
 			}
 		})
 	}
@@ -150,7 +186,7 @@ func TestLoad_UnsupportedFileType(t *testing.T) {
 		"kind: Environment\nname: local\n",
 	)
 
-	got, err := fs.Load[model.Environment](path)
+	got, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
 
 	if !errors.Is(err, coreerrors.ErrUnsupportedFileType) {
 		t.Fatalf(
@@ -167,7 +203,7 @@ func TestLoad_UnsupportedFileType(t *testing.T) {
 func TestLoad_FileDoesNotExist(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.yaml")
 
-	got, err := fs.Load[model.Environment](path)
+	got, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
 
 	if err == nil {
 		t.Fatal("Load() error = nil, want error")
@@ -180,7 +216,7 @@ func TestLoad_FileDoesNotExist(t *testing.T) {
 func TestLoad_Directory(t *testing.T) {
 	path := t.TempDir()
 
-	got, err := fs.Load[model.Environment](path)
+	got, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
 
 	if err == nil {
 		t.Fatal("Load() error = nil, want error")

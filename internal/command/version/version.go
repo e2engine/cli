@@ -15,16 +15,21 @@ import (
 
 var (
 	// Injected by the build system.
-	version      string
 	gitCommit    string
 	gitTreeState string
 	buildTime    = "1970-01-01T00:00:00Z"
 )
 
-type Handler struct{}
+type Handler struct {
+	version      string
+	buildProfile string
+}
 
-func NewHandler() *Handler {
-	return &Handler{}
+func NewHandler(version, buildProfile string) *Handler {
+	return &Handler{
+		version:      version,
+		buildProfile: buildProfile,
+	}
 }
 
 type Params struct {
@@ -32,11 +37,24 @@ type Params struct {
 	Writer io.Writer
 }
 
-func (h *Handler) Run(_ context.Context, params Params) error {
-	return view.RenderObject(params.Writer, buildVersion(), params.Output)
+type productionVersion struct {
+	Version   string `json:"version" yaml:"version"`
+	GoVersion string `json:"go_version" yaml:"go_version"`
 }
 
-func buildVersion() model.Version {
+func (h *Handler) Run(_ context.Context, params Params) error {
+	if h.buildProfile == "production" && !params.Output.IsVerbose {
+		v := productionVersion{
+			Version:   h.version,
+			GoVersion: runtime.Version(),
+		}
+		return view.RenderObject(params.Writer, v, params.Output)
+	}
+
+	return view.RenderObject(params.Writer, buildVersion(h.version), params.Output)
+}
+
+func buildVersion(version string) model.Version {
 	return adjustVersion(model.Version{
 		Version:      version,
 		BuildTime:    parseBuildTime(),

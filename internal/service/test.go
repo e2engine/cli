@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) ValidateTest(ctx context.Context, specPath string) (*model.Test, error) {
-	test, err := fs.Load[model.Test](specPath)
+	test, err := fs.Load[model.Test](specPath, model.EntityKindTest)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (s *Service) ListTests(ctx context.Context, params *ListTestsParams) ([]mod
 }
 
 func (s *Service) CreateTest(ctx context.Context, specPath string) (*model.Test, error) {
-	test, err := fs.Load[model.Test](specPath)
+	test, err := fs.Load[model.Test](specPath, model.EntityKindTest)
 	if err != nil {
 		return nil, err
 	}

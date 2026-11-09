@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/spf13/cobra"
 
 	environmentcommand "github.com/e2engine/cli/internal/command/environment"
@@ -40,10 +41,11 @@ func newGetCommand(provider serviceProvider, outputSettings *output.Settings) *c
 
 func newGetEnvironmentCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "environment <ref>",
-		Aliases: []string{"env"},
-		Short:   "Display an environment by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "environment <ref>",
+		Aliases:     []string{"env"},
+		Short:       "Display an environment by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationEnvironmentGet),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")
@@ -73,10 +75,11 @@ func newGetEnvironmentCommand(provider serviceProvider, outputSettings *output.S
 
 func newGetTestCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "test <ref>",
-		Aliases: []string{"t"},
-		Short:   "Display a test by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "test <ref>",
+		Aliases:     []string{"t"},
+		Short:       "Display a test by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationTestGet),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")
@@ -106,10 +109,11 @@ func newGetTestCommand(provider serviceProvider, outputSettings *output.Settings
 
 func newGetTestSuiteCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "testsuite <ref>",
-		Aliases: []string{"ts"},
-		Short:   "Display a testsuite by a prefix of its id or name.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "testsuite <ref>",
+		Aliases:     []string{"ts"},
+		Short:       "Display a testsuite by a prefix of its id or name.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationSuiteGet),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "yaml")

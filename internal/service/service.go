@@ -12,6 +12,7 @@ import (
 	coreerrors "github.com/e2engine/core/pkg/errors"
 	"github.com/e2engine/core/pkg/log"
 	"github.com/e2engine/core/transport"
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/ygrebnov/model/validation"
 
 	"github.com/e2engine/cli/internal/config"
@@ -87,6 +88,12 @@ type runnerLauncher interface {
 	Start(ctx context.Context) error
 }
 
+type TelemetryClient interface {
+	Initialize(ctx context.Context) error
+	IsDisabled() bool
+	SendEvents(ctx context.Context, events []telemetryclient.Event) error
+}
+
 type Service struct {
 	cfg    *config.Config
 	logger log.Logger
@@ -99,6 +106,8 @@ type Service struct {
 	producer *transport.Producer
 
 	schedulerJobs chan execute.TestJob
+
+	telemetry TelemetryClient
 }
 
 func newService(
@@ -110,6 +119,7 @@ func newService(
 	runnerLauncher runnerLauncher,
 	producer *transport.Producer,
 	schedulerJobs chan execute.TestJob,
+	telemetry TelemetryClient,
 ) *Service {
 	return &Service{
 		cfg:            cfg,
@@ -120,6 +130,7 @@ func newService(
 		runnerLauncher: runnerLauncher,
 		producer:       producer,
 		schedulerJobs:  schedulerJobs,
+		telemetry:      telemetry,
 	}
 }
 
@@ -129,6 +140,10 @@ func (s *Service) GetConfig() *config.Config {
 
 func (s *Service) GetLogger() log.Logger {
 	return s.logger
+}
+
+func (s *Service) GetTelemetryClient() TelemetryClient {
+	return s.telemetry
 }
 
 func (s *Service) Close() error {

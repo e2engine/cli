@@ -13,7 +13,7 @@ import (
 )
 
 func (s *Service) ValidateTestSuite(ctx context.Context, specPath string) (*model.TestSuite, error) {
-	testSuite, err := fs.Load[model.TestSuite](specPath)
+	testSuite, err := fs.Load[model.TestSuite](specPath, model.EntityKindTestSuite)
 	if err != nil {
 		return nil, err
 	}
@@ -52,15 +52,15 @@ func (s *Service) ListTestSuites(ctx context.Context, params *ListTestSuitesPara
 }
 
 func (s *Service) CreateTestSuite(ctx context.Context, specPath string) (*model.TestSuite, error) {
-	test, err := fs.Load[model.TestSuite](specPath)
+	testSuite, err := fs.Load[model.TestSuite](specPath, model.EntityKindTestSuite)
 	if err != nil {
 		return nil, err
 	}
 
 	arg := &coreapi.CreateTestSuiteParams{
-		Name:        test.Name,
-		Description: test.Description,
-		Spec:        test.Spec,
+		Name:        testSuite.Name,
+		Description: testSuite.Description,
+		Spec:        testSuite.Spec,
 	}
 
 	created, err := s.core.CreateTestSuite(ctx, arg)
@@ -72,21 +72,21 @@ func (s *Service) CreateTestSuite(ctx context.Context, specPath string) (*model.
 }
 
 func (s *Service) GetTestSuite(ctx context.Context, ref string) (*model.TestSuite, error) {
-	test, err := s.core.GetTestSuite(ctx, ref)
+	testSuite, err := s.core.GetTestSuite(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
 
-	return test, nil
+	return testSuite, nil
 }
 
 func (s *Service) DeleteTestSuite(ctx context.Context, ref string) (*model.TestSuite, error) {
-	test, err := s.core.DeleteTestSuite(ctx, ref)
+	testSuite, err := s.core.DeleteTestSuite(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
 
-	return test, nil
+	return testSuite, nil
 }
 
 func (s *Service) RunTestSuite(ctx context.Context, environmentRef, testSuiteRef string) (string, error) {

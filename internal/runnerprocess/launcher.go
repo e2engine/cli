@@ -2,6 +2,7 @@ package runnerprocess
 
 import (
 	"context"
+	"maps"
 	"net"
 	"os"
 	"os/exec"

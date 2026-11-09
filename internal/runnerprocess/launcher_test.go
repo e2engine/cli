@@ -27,6 +27,8 @@ func TestLauncher_waitReady_Ready(t *testing.T) {
 	launcher := NewLauncher(
 		listener.Addr().String(),
 		logger,
+		"127.0.0.1",
+		map[string]string{},
 	)
 
 	ctx, cancel := context.WithTimeout(
@@ -57,7 +59,7 @@ func TestLauncher_waitReady_WaitsUntilReady(t *testing.T) {
 		t.Fatalf("log.NewSilentLogger() error = %v", err)
 	}
 
-	launcher := NewLauncher(address, logger)
+	launcher := NewLauncher(address, logger, "127.0.0.1", map[string]string{})
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
@@ -100,7 +102,7 @@ func TestLauncher_waitReady_ContextCanceled(t *testing.T) {
 		t.Fatalf("log.NewSilentLogger() error = %v", err)
 	}
 
-	launcher := NewLauncher(address, logger)
+	launcher := NewLauncher(address, logger, "127.0.0.1", map[string]string{})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -123,7 +125,7 @@ func TestLauncher_waitReady_ContextDeadlineExceeded(t *testing.T) {
 		t.Fatalf("log.NewSilentLogger() error = %v", err)
 	}
 
-	launcher := NewLauncher(address, logger)
+	launcher := NewLauncher(address, logger, "127.0.0.1", map[string]string{})
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
