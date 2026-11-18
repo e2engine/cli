@@ -63,22 +63,34 @@ endif
 
 BUILD_PROFILE ?= development
 TELEMETRY_BASE_URL ?= http://127.0.0.1:3000
+E2E_VERSION ?= v0.0.0-e2e
+E2E_TELEMETRY_BASE_URL ?= http://127.0.0.1:39091
+E2E_CLI_PATH ?= $(BIN_PATH)/e2engine-e2e$(shell [ "$(GOOS)" = windows ] && echo .exe)
 
-.PHONY: build-cli
-build-cli:
-	@echo "Building E2Engine CLI..."
-	@mkdir -p $(BIN_PATH)
-	@rm -f $(BIN_PATH)/e2engine-*
+define build_cli_binary
+	@mkdir -p $(dir $(1))
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build \
 		-ldflags "-s -w \
-		-X main.version=$(VERSION) \
+		-X main.version=$(2) \
 		-X $(VERSION_PKG).buildTime=$(BUILD_TIME) \
 		-X $(VERSION_PKG).gitCommit=$(GIT_COMMIT) \
 		-X $(VERSION_PKG).gitTreeState=$(GIT_TREE_STATE) \
 		-X main.buildProfile=$(BUILD_PROFILE) \
-		-X github.com/e2engine/telemetry-go.defaultBaseURL=$(TELEMETRY_BASE_URL)" \
-		-o $(BIN_PATH)/e2engine-$(GOOS)-$(GOARCH)$(shell [ "$(GOOS)" = windows ] && echo .exe) \
+		-X github.com/e2engine/telemetry-go.defaultBaseURL=$(3)" \
+		-o $(1) \
 		./cmd/cli
+endef
+
+.PHONY: build-cli
+build-cli:
+	@echo "Building E2Engine CLI..."
+	@rm -f $(BIN_PATH)/e2engine-*
+	$(call build_cli_binary,$(BIN_PATH)/e2engine-$(GOOS)-$(GOARCH)$(shell [ "$(GOOS)" = windows ] && echo .exe),$(VERSION),$(TELEMETRY_BASE_URL))
+
+.PHONY: build-cli-e2e
+build-cli-e2e:
+	@echo "Building E2Engine CLI for E2E tests..."
+	$(call build_cli_binary,$(E2E_CLI_PATH),$(E2E_VERSION),$(E2E_TELEMETRY_BASE_URL))
 
 .PHONY: build-image
 build-image:

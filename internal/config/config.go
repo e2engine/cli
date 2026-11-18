@@ -16,7 +16,6 @@ import (
 	configlib "github.com/ygrebnov/config"
 	"github.com/ygrebnov/errorc"
 	loglib "github.com/ygrebnov/log"
-	logconfig "github.com/ygrebnov/log/pkg/config"
 
 	"github.com/e2engine/cli/pkg/errors"
 )
@@ -95,10 +94,7 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 		configlib.WithEnvPrefix(strings.ToUpper(appName)),
 		configlib.WithAppName(appName),
 		configlib.WithValidationRules(
-			append(
-				logconfig.GetValidationRules(),
-				coremodel.GetValidationRules()...,
-			)...,
+			coremodel.GetValidationRules()...,
 		),
 		configlib.WithLogger(logger),
 	)

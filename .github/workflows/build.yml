@@ -54,8 +54,16 @@ jobs:
           ref: stable
           path: e2engine-tests
 
-      - name: Run E2E tests
+      - name: Build CLI for E2E tests
         run: |
-          make -C e2engine-tests test-cli test-docker \
+          make build-cli-e2e \
+            E2E_CLI_PATH="${{ github.workspace }}/e2engine-tests/cli/bin/cli"
+
+      - name: Run CLI E2E tests
+        run: make -C e2engine-tests test-cli-prebuilt
+
+      - name: Run Docker E2E tests
+        run: |
+          make -C e2engine-tests test-docker \
             CLI_REPO="${{ github.workspace }}/.git" \
             CLI_REF="${{ github.sha }}"

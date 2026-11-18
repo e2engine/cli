@@ -49,6 +49,14 @@ scoop install e2engine
 make build-cli
 ```
 
+Build the binary used by the E2E test repository:
+
+```bash
+make build-cli-e2e
+```
+
+By default, this writes `bin/e2engine-e2e` with the E2E version and telemetry endpoint. Set `E2E_CLI_PATH` when the test checkout expects the binary at another path.
+
 ## Development
 
 Run tests:
