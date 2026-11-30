@@ -5,7 +5,6 @@ import (
 
 	coreapi "github.com/e2engine/core/api"
 	"github.com/e2engine/core/model"
-	"github.com/e2engine/core/pkg/keys"
 	"github.com/ygrebnov/errorc"
 
 	"github.com/e2engine/cli/internal/fs"
@@ -101,10 +100,7 @@ func (s *Service) RunTest(
 
 	if s.runnerLauncher != nil {
 		if err := s.runnerLauncher.Start(runCtx); err != nil {
-			return "", errorc.With(
-				errors.ErrFailedToStartRunner,
-				errorc.Error(keys.Cause, err),
-			)
+			return "", errorc.WithCause(errors.ErrFailedToStartRunner, err)
 		}
 
 		s.logger.Debug("Started runner process")
@@ -121,10 +117,7 @@ func (s *Service) RunTest(
 		}()
 	} else {
 		if err := s.runner.StartTestExecution(runCtx); err != nil {
-			return "", errorc.With(
-				errors.ErrFailedToStartRunner,
-				errorc.Error(keys.Cause, err),
-			)
+			return "", errorc.WithCause(errors.ErrFailedToStartRunner, err)
 		}
 
 		s.logger.Debug("Started runner service")

@@ -94,9 +94,9 @@ func getTelemetryOperation(cmd *cobra.Command) (telemetryclient.Operation, bool)
 }
 
 func getTelemetryResult(err error) (
-	telemetryclient.OperationOutcome,
-	telemetryclient.OperationErrorCategory,
-	telemetryclient.OperationErrorCode,
+	outcome telemetryclient.OperationOutcome,
+	category telemetryclient.OperationErrorCategory,
+	code telemetryclient.OperationErrorCode,
 ) {
 	if err == nil {
 		return telemetryclient.OperationOutcomeSuccess, "", ""

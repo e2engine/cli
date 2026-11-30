@@ -3,6 +3,7 @@ package internalrunner
 import (
 	"context"
 	"net"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func TestRun_ContextCanceled(t *testing.T) {
-	t.Setenv("E2ENGINE_DATA_DIR", t.TempDir())
+	t.Setenv("E2ENGINE_DATA_DIR", filepath.Join(t.TempDir(), "e2engine"))
 	t.Setenv("E2ENGINE_TRANSPORT_KIND", string(transport.KindSocket))
 
 	address := freeAddress(t)
@@ -45,7 +46,7 @@ func TestRun_ContextCanceled(t *testing.T) {
 }
 
 func TestRun_AddressAlreadyInUse(t *testing.T) {
-	t.Setenv("E2ENGINE_DATA_DIR", t.TempDir())
+	t.Setenv("E2ENGINE_DATA_DIR", filepath.Join(t.TempDir(), "e2engine"))
 	t.Setenv("E2ENGINE_TRANSPORT_KIND", string(transport.KindSocket))
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -71,7 +72,7 @@ func TestRun_AddressAlreadyInUse(t *testing.T) {
 }
 
 func TestRun_EndMessage(t *testing.T) {
-	t.Setenv("E2ENGINE_DATA_DIR", t.TempDir())
+	t.Setenv("E2ENGINE_DATA_DIR", filepath.Join(t.TempDir(), "e2engine"))
 	t.Setenv("E2ENGINE_TRANSPORT_KIND", string(transport.KindSocket))
 
 	address := freeAddress(t)

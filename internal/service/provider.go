@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 
-	"github.com/e2engine/core/pkg/keys"
 	"github.com/ygrebnov/errorc"
 
 	"github.com/e2engine/cli/pkg/errors"
@@ -79,7 +78,7 @@ func (p *Provider) Close() error {
 	}
 
 	if err := p.app.Close(); err != nil {
-		return errorc.With(errors.ErrFailedToCloseService, errorc.Error(keys.Cause, err))
+		return errorc.WithCause(errors.ErrFailedToCloseService, err)
 	}
 
 	return nil

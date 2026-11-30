@@ -5,6 +5,9 @@ import (
 	nativeerrors "errors"
 	"testing"
 
+	corekeys "github.com/e2engine/core/pkg/keys"
+	"github.com/ygrebnov/errorc"
+
 	clierrors "github.com/e2engine/cli/pkg/errors"
 )
 
@@ -72,6 +75,13 @@ func TestProvider_Close_WrapsServiceError(t *testing.T) {
 			"Close() error = %v, want errors.Is(..., ErrFailedToCloseService)",
 			err,
 		)
+	}
+	if !nativeerrors.Is(err, closeErr) {
+		t.Fatalf("Close() error = %v, want close error in chain", err)
+	}
+	if cause, ok := errorc.Lookup[error](err, corekeys.Cause); !ok ||
+		!nativeerrors.Is(cause, closeErr) {
+		t.Fatalf("Close() cause = %v, want %v", cause, closeErr)
 	}
 }
 

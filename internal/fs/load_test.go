@@ -1,6 +1,7 @@
 package fs_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,9 @@ import (
 
 	"github.com/e2engine/core/model"
 	coreerrors "github.com/e2engine/core/pkg/errors"
+	"github.com/e2engine/core/pkg/keys"
+	"github.com/ygrebnov/errorc"
+	"gopkg.in/yaml.v3"
 
 	"github.com/e2engine/cli/internal/fs"
 )
@@ -176,6 +180,44 @@ func TestLoad_InvalidContent(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+func TestLoad_JSONTypeErrorInChain(t *testing.T) {
+	path := writeFile(
+		t,
+		"environment.json",
+		`{"spec":{"services":[{"e2engine_port":"not-a-port"}]}}`,
+	)
+
+	_, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		t.Fatalf("Load() error = %v, want *json.UnmarshalTypeError", err)
+	}
+
+	validation, ok := errorc.Lookup[error](err, keys.Validation)
+	if !ok || validation != typeErr {
+		t.Fatalf("validation field = %v, want original type error", validation)
+	}
+}
+
+func TestLoad_YAMLTypeErrorInChain(t *testing.T) {
+	path := writeFile(
+		t,
+		"environment.yaml",
+		"spec:\n  services:\n    - e2engine_port: not-a-port\n",
+	)
+
+	_, err := fs.Load[model.Environment](path, model.EntityKindEnvironment)
+	var typeErr *yaml.TypeError
+	if !errors.As(err, &typeErr) {
+		t.Fatalf("Load() error = %v, want *yaml.TypeError", err)
+	}
+
+	validation, ok := errorc.Lookup[error](err, keys.Validation)
+	if !ok || !errors.Is(validation, typeErr) {
+		t.Fatalf("validation field = %v, want YAML type error", validation)
 	}
 }
 

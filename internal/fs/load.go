@@ -9,13 +9,13 @@ import (
 	"github.com/e2engine/core/model"
 	"github.com/e2engine/core/pkg/errors"
 	"github.com/e2engine/core/pkg/keys"
-	"github.com/e2engine/core/util"
+	"github.com/e2engine/core/util/fs"
 	"github.com/ygrebnov/errorc"
 	"gopkg.in/yaml.v3"
 )
 
 func Load[E model.Entity](path string, kind model.EntityKind) (*E, error) {
-	data, err := util.ReadFile(path)
+	data, err := fs.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -55,15 +55,27 @@ func handleYAMLUnmarshalError(err error, kind model.EntityKind) error {
 		return errorc.With(
 			errors.ErrInvalidSpec,
 			errorc.String(keys.SpecKind, string(kind)),
-			errorc.String(keys.Validation, strings.Join(typeErr.Errors, ", ")),
+			errorc.Error(keys.Validation, yamlTypeErrorSummary{typeErr}),
 		)
 	}
 
 	return errorc.With(
 		errors.ErrInvalidSpec,
 		errorc.String(keys.SpecKind, string(kind)),
-		errorc.String(keys.Validation, err.Error()),
+		errorc.Error(keys.Validation, err),
 	)
+}
+
+type yamlTypeErrorSummary struct {
+	*yaml.TypeError
+}
+
+func (e yamlTypeErrorSummary) Error() string {
+	return strings.Join(e.Errors, ", ")
+}
+
+func (e yamlTypeErrorSummary) Unwrap() error {
+	return e.TypeError
 }
 
 func handleJSONUnmarshalError(err error, kind model.EntityKind) error {
@@ -76,7 +88,7 @@ func handleJSONUnmarshalError(err error, kind model.EntityKind) error {
 			return errorc.With(
 				errors.ErrInvalidSpec,
 				errorc.String(keys.SpecKind, string(kind)),
-				errorc.String(keys.Validation, typeErr.Error()),
+				errorc.Error(keys.Validation, typeErr),
 			)
 		}
 
@@ -84,13 +96,13 @@ func handleJSONUnmarshalError(err error, kind model.EntityKind) error {
 			errors.ErrInvalidSpec,
 			errorc.String(keys.SpecKind, string(kind)),
 			errorc.String(keys.Fields, typeErr.Field),
-			errorc.String(keys.Validation, typeErr.Error()),
+			errorc.Error(keys.Validation, typeErr),
 		)
 	}
 
 	return errorc.With(
 		errors.ErrInvalidSpec,
 		errorc.String(keys.SpecKind, string(kind)),
-		errorc.String(keys.Validation, err.Error()),
+		errorc.Error(keys.Validation, err),
 	)
 }

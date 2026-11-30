@@ -113,21 +113,19 @@ func executeRootCommand(
 	if isQuiet {
 		return 1
 	}
-	if isVerbose {
-		if vErr, ok := nativeerrors.AsType[*validation.Error](err); ok {
-			settings := withDefaultOutputFormat(outputSettings, "yaml")
+	if _, ok := nativeerrors.AsType[*validation.Error](err); ok {
+		settings := withDefaultOutputFormat(outputSettings, "yaml")
 
-			renderErr := output.RenderValidationError(
-				streams.ErrOut(),
-				vErr,
-				settings,
-			)
+		renderErr := output.RenderValidationError(
+			streams.ErrOut(),
+			err,
+			settings,
+		)
 
-			if renderErr != nil {
-				_, _ = fmt.Fprintln(streams.ErrOut(), renderErr)
-			}
-			return 1
+		if renderErr != nil {
+			_, _ = fmt.Fprintln(streams.ErrOut(), renderErr)
 		}
+		return 1
 	}
 	_, _ = fmt.Fprintln(streams.ErrOut(), err)
 	return 1
@@ -169,7 +167,7 @@ func runWithService(
 
 	s, err := provider.Get(ctx, serviceBuildParams)
 	if err != nil {
-		return errorc.With(errors.ErrCannotInitializeService, errorc.Error(keys.Cause, err))
+		return errorc.WithCause(errors.ErrCannotInitializeService, err)
 	}
 
 	logger := s.GetLogger()

@@ -62,8 +62,8 @@ jobs:
       - name: Run CLI E2E tests
         run: make -C e2engine-tests test-cli-prebuilt
 
+      - name: Build CLI Docker image for E2E tests
+        run: make build-image-e2e
+
       - name: Run Docker E2E tests
-        run: |
-          make -C e2engine-tests test-docker \
-            CLI_REPO="${{ github.workspace }}/.git" \
-            CLI_REF="${{ github.sha }}"
+        run: make -C e2engine-tests test-docker-prebuilt

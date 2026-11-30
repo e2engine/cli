@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	coreerrors "github.com/e2engine/core/pkg/errors"
+	corekeys "github.com/e2engine/core/pkg/keys"
+	"github.com/ygrebnov/errorc"
 	"github.com/ygrebnov/model/validation"
 	"github.com/ygrebnov/render"
 
@@ -129,7 +132,8 @@ func TestRenderValidationError_Empty(t *testing.T) {
 		&buf,
 		&validation.Error{},
 		output.Settings{
-			Format: render.Format("json"),
+			Format:    render.Format("json"),
+			IsVerbose: true,
 		},
 	)
 	if err != nil {
@@ -141,6 +145,42 @@ func TestRenderValidationError_Empty(t *testing.T) {
 			"RenderValidationError() output = %q, want empty",
 			buf.String(),
 		)
+	}
+}
+
+func TestRenderValidationError_Normal(t *testing.T) {
+	validationErr := &validation.Error{}
+	validationErr.Addf("Name", "min", errors.New("too short"))
+
+	err := errorc.With(
+		coreerrors.ErrInvalidSpec,
+		errorc.String(corekeys.SpecKind, "environment"),
+		errorc.Error(corekeys.Validation, validationErr),
+	)
+	err = errorc.WithCause(coreerrors.ErrInvalidRequestParameters, err)
+
+	var buf bytes.Buffer
+	if renderErr := output.RenderValidationError(&buf, err, output.Settings{}); renderErr != nil {
+		t.Fatalf("RenderValidationError() error = %v", renderErr)
+	}
+
+	const want = "invalid spec, spec.kind: environment, fields: Name, validation: too short\n"
+	if got := buf.String(); got != want {
+		t.Errorf("RenderValidationError() output = %q, want %q", got, want)
+	}
+}
+
+func TestRenderValidationError_NormalEmptyFallback(t *testing.T) {
+	validationErr := &validation.Error{}
+
+	var buf bytes.Buffer
+	if err := output.RenderValidationError(&buf, validationErr, output.Settings{}); err != nil {
+		t.Fatalf("RenderValidationError() error = %v", err)
+	}
+
+	want := validationErr.Error() + "\n"
+	if got := buf.String(); got != want {
+		t.Errorf("RenderValidationError() output = %q, want %q", got, want)
 	}
 }
 
@@ -158,7 +198,8 @@ func TestRenderValidationError_Single(t *testing.T) {
 		&buf,
 		validationErr,
 		output.Settings{
-			Format: render.Format("json"),
+			Format:    render.Format("json"),
+			IsVerbose: true,
 		},
 	)
 	if err != nil {
@@ -207,7 +248,8 @@ func TestRenderValidationError_PreservesFieldOrder(t *testing.T) {
 		&buf,
 		validationErr,
 		output.Settings{
-			Format: render.Format("json"),
+			Format:    render.Format("json"),
+			IsVerbose: true,
 		},
 	)
 	if err != nil {
@@ -264,6 +306,7 @@ func TestRenderValidationError_NoHeaders(t *testing.T) {
 		validationErr,
 		output.Settings{
 			Format:      render.Format("table"),
+			IsVerbose:   true,
 			IsNoHeaders: true,
 		},
 	)

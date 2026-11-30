@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	nativeerrors "errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	coreapi "github.com/e2engine/core/api"
@@ -22,11 +24,14 @@ import (
 	"github.com/e2engine/core/transport"
 	"github.com/e2engine/core/transport/socket"
 	repository "github.com/e2engine/repository/sqlite"
+	dbconfig "github.com/e2engine/repository/sqlite/config"
 	runnerapi "github.com/e2engine/runner-local/api"
 	runnerconfig "github.com/e2engine/runner-local/pkg/config"
 	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/ygrebnov/errorc"
+	sharedfs "github.com/ygrebnov/fs"
 	"github.com/ygrebnov/log"
+	modellib "github.com/ygrebnov/model"
 
 	"github.com/e2engine/cli/internal/config"
 	"github.com/e2engine/cli/internal/runnerprocess"
@@ -37,7 +42,7 @@ import (
 const appName = "e2engine"
 
 type settings struct {
-	buildRunner bool
+	buildRunner     bool
 	listenInterface string
 	hosts           map[string]string
 }
@@ -170,11 +175,7 @@ func build(ctx context.Context, opts ...option) (s *Service, buildErr error) {
 		return
 	}
 
-	telemetry, err := buildTelemetryService(ctx, cfg.Telemetry, logger)
-	if err != nil {
-		buildErr = err
-		return
-	}
+	telemetry := buildTelemetryService(ctx, cfg.Telemetry, logger)
 
 	return newService(
 		cfg,
@@ -224,10 +225,7 @@ func BuildLogger(cfg *log.Config) (corelog.Logger, error) {
 			err = nativeerrors.Join(err, logger.Close())
 		}
 
-		return nil, errorc.With(
-			errors.ErrCannotInitializeLogger,
-			errorc.Error(keys.Cause, err),
-		)
+		return nil, errorc.WithCause(errors.ErrCannotInitializeLogger, err)
 	}
 
 	return logger, nil
@@ -283,12 +281,26 @@ func BuildRunnerService(
 }
 
 func BuildRepositories(ctx context.Context, cfg *config.Config) (coreapi.Repositories, closer, error) {
+	if cfg == nil || cfg.DB == nil {
+		return coreapi.Repositories{}, nil, fmt.Errorf("database configuration is required")
+	}
+	if errValidate := modellib.ValidateWithDefaults(
+		ctx, cfg.DB, modellib.WithRules(dbconfig.GetValidationRules()...),
+	); errValidate != nil {
+		return coreapi.Repositories{}, nil, errValidate
+	}
 	dataPath, err := getDataDir()
 	if err != nil {
 		return coreapi.Repositories{}, nil, err
 	}
-
-	dbPath := repository.GetPath(dataPath, cfg.DB)
+	dbPath := filepath.Join(dataPath, cfg.DB.Name)
+	if strings.ContainsRune(dbPath, '?') || strings.HasPrefix(dbPath, "file:") {
+		return coreapi.Repositories{}, nil, fmt.Errorf("unsafe database path %q", dbPath)
+	}
+	defaultDataDir := strings.TrimSpace(os.Getenv("E2ENGINE_DATA_DIR")) == ""
+	if errPrepare := prepareDataDir(dataPath, defaultDataDir); errPrepare != nil {
+		return coreapi.Repositories{}, nil, errPrepare
+	}
 
 	dbConn, err := repository.Open(ctx, dbPath, cfg.DB)
 	if err != nil {
@@ -302,10 +314,43 @@ func BuildRepositories(ctx context.Context, cfg *config.Config) (coreapi.Reposit
 
 func getDataDir() (string, error) {
 	if path := strings.TrimSpace(os.Getenv("E2ENGINE_DATA_DIR")); path != "" {
+		if !filepath.IsAbs(path) {
+			return "", fmt.Errorf("E2ENGINE_DATA_DIR must be an absolute path")
+		}
 		return path, nil
 	}
 
 	return paths.GetDataDir(appName)
+}
+
+func prepareDataDir(path string, migrateDefault bool) error {
+	_, beforeErr := os.Lstat(path)
+	if beforeErr != nil && !os.IsNotExist(beforeErr) {
+		return beforeErr
+	}
+	created := os.IsNotExist(beforeErr)
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("unsafe data directory %q", path)
+	}
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if err := sharedfs.ValidatePrivateDirectory(dir); err != nil {
+		if nativeerrors.Is(err, sharedfs.ErrInsecurePermissions) && (created || migrateDefault) {
+			return sharedfs.SetPrivateDirectory(dir)
+		}
+		return err
+	}
+	return nil
 }
 
 func buildSchedulerService(tests chan<- execute.TestJob) (schedulerService, error) {
@@ -378,7 +423,7 @@ func buildTelemetryService(
 	ctx context.Context,
 	cfg *telemetryclient.Config,
 	logger corelog.Logger,
-) (TelemetryClient, error) {
+) TelemetryClient {
 	client, err := telemetryclient.NewClient(cfg)
 	if err != nil {
 		logger.Debug(
@@ -386,7 +431,7 @@ func buildTelemetryService(
 			log.Err(keys.Cause, err),
 		)
 
-		return nil, nil
+		return nil
 	}
 
 	if errInit := client.Initialize(ctx); errInit != nil {
@@ -395,8 +440,8 @@ func buildTelemetryService(
 			log.Err(keys.Cause, errInit),
 		)
 
-		return nil, nil
+		return nil
 	}
 
-	return client, nil
+	return client
 }

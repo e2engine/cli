@@ -20,6 +20,11 @@ lint: install-golangci-lint
 	@echo "Running Go linter..."
 	$(GOLANGCI_LINT) run
 
+.PHONY: vulncheck
+vulncheck: install-govulncheck
+	@echo "Checking for known vulnerabilities..."
+	$(GOVULNCHECK) ./...
+
 .PHONY: test
 test:
 	@echo "Running tests..."
@@ -43,7 +48,7 @@ test-race:
 	@go test ./... -race -count=1 -timeout=600s
 
 .PHONY: verify
-verify: mockgen lint test-race
+verify: mockgen lint vulncheck test-race
 	@echo "All verifications passed successfully."
 
 PKG := github.com/e2engine/cli/internal
@@ -62,9 +67,14 @@ ifeq ($(GOARCH), x86_64)
 endif
 
 BUILD_PROFILE ?= development
+ifeq ($(BUILD_PROFILE),production)
+TELEMETRY_BASE_URL ?= https://telemetry.e2engine.dev
+else
 TELEMETRY_BASE_URL ?= http://127.0.0.1:3000
+endif
 E2E_VERSION ?= v0.0.0-e2e
 E2E_TELEMETRY_BASE_URL ?= http://127.0.0.1:39091
+E2E_DOCKER_TELEMETRY_BASE_URL ?= http://telemetry-http:9000
 E2E_CLI_PATH ?= $(BIN_PATH)/e2engine-e2e$(shell [ "$(GOOS)" = windows ] && echo .exe)
 
 define build_cli_binary
@@ -113,3 +123,8 @@ build-image:
 		-t e2engine:local \
 		-f Dockerfile \
 		$(BIN_PATH)
+
+.PHONY: build-image-e2e
+build-image-e2e:
+	@echo "Building E2Engine Docker image for E2E tests..."
+	$(MAKE) build-image VERSION=$(E2E_VERSION) TELEMETRY_BASE_URL=$(E2E_DOCKER_TELEMETRY_BASE_URL)

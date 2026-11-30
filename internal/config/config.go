@@ -6,7 +6,6 @@ import (
 
 	runtimeconfig "github.com/e2engine/core/execute/runtime/config"
 	coremodel "github.com/e2engine/core/model"
-	"github.com/e2engine/core/pkg/keys"
 	"github.com/e2engine/core/pkg/log"
 	"github.com/e2engine/core/scheduler"
 	"github.com/e2engine/core/transport"
@@ -65,10 +64,7 @@ func GetDefaultLoggerConfig() (*loglib.Config, error) {
 	}
 
 	if err := cfg.ApplyDefaults(); err != nil {
-		return nil, errorc.With(
-			errors.ErrCannotConfigureLogger,
-			errorc.Error(keys.Cause, err),
-		)
+		return nil, errorc.WithCause(errors.ErrCannotConfigureLogger, err)
 	}
 
 	return cfg, nil
@@ -93,24 +89,19 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 	ctrl, err := configlib.NewController[Config](
 		configlib.WithEnvPrefix(strings.ToUpper(appName)),
 		configlib.WithAppName(appName),
-		configlib.WithValidationRules(
-			coremodel.GetValidationRules()...,
-		),
+		configlib.WithValidationRules(append(
+			coremodel.GetValidationRules(),
+			dbconfig.GetValidationRules()...,
+		)...),
 		configlib.WithLogger(logger),
 	)
 	if err != nil {
-		return nil, errorc.With(
-			errors.ErrCannotLoadConfig,
-			errorc.Error(keys.Cause, err),
-		)
+		return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
 	}
 
 	var cfg Config
 	if err := ctrl.Load(ctx, &cfg); err != nil {
-		return nil, errorc.With(
-			errors.ErrCannotLoadConfig,
-			errorc.Error(keys.Cause, err),
-		)
+		return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
 	}
 
 	var resolvedOverrides overrides
@@ -120,10 +111,7 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 
 	if applyOverrides(ctrl, &resolvedOverrides) {
 		if err := ctrl.Validate(ctx); err != nil {
-			return nil, errorc.With(
-				errors.ErrCannotLoadConfig,
-				errorc.Error(keys.Cause, err),
-			)
+			return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
 		}
 	}
 

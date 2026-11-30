@@ -9,6 +9,30 @@ import (
 	"github.com/e2engine/cli/internal/config"
 )
 
+func TestLoad_DBNameValidation(t *testing.T) {
+	for _, name := range []string{
+		"../outside.sqlite",
+		"/tmp/outside.sqlite",
+		`..\outside.sqlite`,
+		"data.sqlite?mode=memory",
+		"data.sqlite#fragment",
+		"data%2esqlite",
+		"CON.sqlite",
+		"LPT1.sqlite",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("E2ENGINE_DB_NAME", name)
+			if _, err := config.Load(context.Background(), nil); err == nil {
+				t.Fatal("accepted unsafe database name")
+			}
+		})
+	}
+	t.Setenv("E2ENGINE_DB_NAME", "e2engine-2.sqlite")
+	if _, err := config.Load(context.Background(), nil); err != nil {
+		t.Fatalf("rejected valid database name: %v", err)
+	}
+}
+
 func TestGetDefaultLoggerConfig(t *testing.T) {
 	cfg, err := config.GetDefaultLoggerConfig()
 	if err != nil {
