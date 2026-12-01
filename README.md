@@ -55,6 +55,8 @@ Use `make build-cli BUILD_PROFILE=production VERSION=<version>` to embed
 already embed that production URL. `TELEMETRY_BASE_URL` can override the
 profile default for a local build.
 
+See [E2Engine CLI Privacy](PRIVACY.md) for telemetry details and the opt-out.
+
 Build the binary used by the E2E test repository:
 
 ```bash
