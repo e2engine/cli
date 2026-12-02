@@ -6,7 +6,7 @@ require (
 	github.com/e2engine/core v0.3.3
 	github.com/e2engine/repository v0.3.3
 	github.com/e2engine/runner-local v0.3.3
-	github.com/e2engine/telemetry-go v0.1.0
+	github.com/e2engine/telemetry-go v0.1.1
 	github.com/spf13/cobra v1.10.2
 	github.com/ygrebnov/config v0.6.0
 	github.com/ygrebnov/errorc v0.7.0

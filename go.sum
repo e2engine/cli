@@ -18,8 +18,8 @@ github.com/e2engine/repository v0.3.3 h1:6EAgoCP8rBimaNByBsVG6SQVHyDk0mUKYp7CdXQ
 github.com/e2engine/repository v0.3.3/go.mod h1:n6G5wSKXSd2rpltobI+aDn4dVCC/oZkk4aST/dnq5MY=
 github.com/e2engine/runner-local v0.3.3 h1:FuwoFxNwb1eNklDpkmt/qZFL8H66/D5zBLTjEJfMJiE=
 github.com/e2engine/runner-local v0.3.3/go.mod h1:uwWq24GiiIXELHD9KDGYtxgjDslraLy773yrqJ/1C7E=
-github.com/e2engine/telemetry-go v0.1.0 h1:85JD+R85tpXnLMiu3rw9vgWHj49rAASS5M4dgBQdYRY=
-github.com/e2engine/telemetry-go v0.1.0/go.mod h1:EDYK7Vgyec87nP9Ec6Mr9tdlU8f3KbvgNHw4WEZhsnw=
+github.com/e2engine/telemetry-go v0.1.1 h1:Ften+utj6YGuF8uL2e6HcJfQnBwxc3w2KwfW31qBD1I=
+github.com/e2engine/telemetry-go v0.1.1/go.mod h1:Wr5Ocn9+5kP/hHEvaZWwB7Gr5ddPz+f64BlI5SCLQuI=
 github.com/golang-migrate/migrate/v4 v4.20.1 h1:2N/ToVTKrKl58ynBpgeVJ4In7VcLCjWTZtm4eP1LxhU=
 github.com/golang-migrate/migrate/v4 v4.20.1/go.mod h1:DDPgKVb4ovSWc4FwSPfV2Uz1160f4XBiTHTrAJtljmM=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
