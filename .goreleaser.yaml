@@ -17,10 +17,26 @@ builds:
     ldflags:
       - >-
         -s -w
-        -X github.com/e2engine/cli/internal/command/version.version={{.Version}}
+        -X main.version={{.Version}}
         -X github.com/e2engine/cli/internal/command/version.buildTime={{.Date}}
         -X github.com/e2engine/cli/internal/command/version.gitCommit={{.Commit}}
         -X github.com/e2engine/cli/internal/command/version.gitTreeState=clean
+        -X main.buildProfile=production
+        -X github.com/e2engine/telemetry-go.defaultBaseURL=https://telemetry.e2engine.dev
+
+# Sign and notarize the bare macOS executables before archives and casks are made.
+notarize:
+  macos:
+    - enabled: "true"
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+        timeout: 20m
 
 dockers_v2:
   - images:

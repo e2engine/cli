@@ -22,6 +22,11 @@ import (
 const appName = "e2engine"
 
 var (
+	version      string // Injected by the build system.
+	buildProfile string // Injected by the build system.
+)
+
+var (
 	outputFormat                    string
 	isQuiet, isVerbose, isNoHeaders bool
 	outputSettings                  = new(output.Settings)
@@ -85,7 +90,7 @@ func newRootCommand(streams ioStreams, providers providers) *cobra.Command {
 		newGetCommand(providers.base, outputSettings),
 		newDeleteCommand(providers.base, outputSettings),
 		newCheckCommand(providers.base, outputSettings),
-		newVersionCommand(outputSettings),
+		newVersionCommand(version, buildProfile, outputSettings),
 		newRunCommand(providers.withRunner, outputSettings),
 
 		newInternalRunnerCommand(),
@@ -108,21 +113,19 @@ func executeRootCommand(
 	if isQuiet {
 		return 1
 	}
-	if isVerbose {
-		if vErr, ok := nativeerrors.AsType[*validation.Error](err); ok {
-			settings := withDefaultOutputFormat(outputSettings, "yaml")
+	if _, ok := nativeerrors.AsType[*validation.Error](err); ok {
+		settings := withDefaultOutputFormat(outputSettings, "yaml")
 
-			renderErr := output.RenderValidationError(
-				streams.ErrOut(),
-				vErr,
-				settings,
-			)
+		renderErr := output.RenderValidationError(
+			streams.ErrOut(),
+			err,
+			settings,
+		)
 
-			if renderErr != nil {
-				_, _ = fmt.Fprintln(streams.ErrOut(), renderErr)
-			}
-			return 1
+		if renderErr != nil {
+			_, _ = fmt.Fprintln(streams.ErrOut(), renderErr)
 		}
+		return 1
 	}
 	_, _ = fmt.Fprintln(streams.ErrOut(), err)
 	return 1
@@ -137,9 +140,34 @@ func runWithService(
 	startTime := time.Now()
 	ctx := cmd.Context()
 
-	s, err := provider.Get(ctx)
+	serviceBuildParams := &service.BuildServiceParams{}
+
+	if flag := cmd.Flag("listen-interface"); flag != nil && flag.Changed {
+		listenInterface, err := cmd.Flags().GetString("listen-interface")
+		if err != nil {
+			return err
+		}
+
+		serviceBuildParams.ListenInterface = listenInterface
+	}
+
+	if cmd.Flag("host") != nil {
+		hosts, err := cmd.Flags().GetStringArray("host")
+		if err != nil {
+			return err
+		}
+
+		hostsMapping, err := parseHostMappings(hosts)
+		if err != nil {
+			return err
+		}
+
+		serviceBuildParams.Hosts = hostsMapping
+	}
+
+	s, err := provider.Get(ctx, serviceBuildParams)
 	if err != nil {
-		return errorc.With(errors.ErrCannotInitializeService, errorc.Error(keys.Cause, err))
+		return errorc.WithCause(errors.ErrCannotInitializeService, err)
 	}
 
 	logger := s.GetLogger()
@@ -156,16 +184,28 @@ func runWithService(
 	err = run(ctx, s)
 
 	endTime := time.Now()
+	duration := endTime.Sub(startTime)
 	endRecord := log.NewRecord(
 		endTime,
 		log.LevelDebug,
 		"end executing command",
 		log.String("command", cmd.CommandPath()),
 		log.String("args", strings.Join(args, " ")),
-		log.String("duration", endTime.Sub(startTime).String()),
+		log.String("duration", duration.String()),
 		log.Err("err", err),
 	)
 	logger.LogRecord(endRecord)
+
+	telemetryClient := s.GetTelemetryClient()
+	sendTelemetry(
+		ctx,
+		telemetryClient,
+		logger,
+		cmd,
+		duration,
+		version,
+		err,
+	)
 
 	return err
 }
@@ -180,4 +220,31 @@ func withDefaultOutputFormat(
 	}
 
 	return result
+}
+
+func parseHostMappings(values []string) (map[string]string, error) {
+	hosts := make(map[string]string, len(values))
+
+	for _, value := range values {
+		from, to, ok := strings.Cut(value, "=")
+		if !ok || from == "" || to == "" {
+			return nil, errorc.With(
+				errors.ErrInvalidHostMapping,
+				errorc.String(keys.Value, value),
+				errorc.String(keys.Validation, "expected hostname=address"),
+			)
+		}
+
+		if _, exists := hosts[from]; exists {
+			return nil, errorc.With(
+				errors.ErrInvalidHostMapping,
+				errorc.String(keys.HostnameMappingFrom, from),
+				errorc.String(keys.Validation, "duplicate hostname mapping"),
+			)
+		}
+
+		hosts[from] = to
+	}
+
+	return hosts, nil
 }

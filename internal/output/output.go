@@ -1,9 +1,12 @@
 package output
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"strings"
 
+	corerender "github.com/e2engine/core/util/render"
 	"github.com/ygrebnov/model/validation"
 	"github.com/ygrebnov/render"
 )
@@ -41,17 +44,26 @@ func (v ValidationErrorOutput) TableRows() [][]string {
 
 func RenderValidationError(
 	w io.Writer,
-	err *validation.Error,
+	err error,
 	s Settings,
 ) error {
-	if err == nil || err.Len() == 0 {
+	validationErr, ok := errors.AsType[*validation.Error](err)
+	if !ok || validationErr == nil {
 		return nil
 	}
 
-	issues := err.ByField()
+	if !s.IsVerbose {
+		_, writeErr := fmt.Fprintln(w, corerender.ValidationError(err))
+		return writeErr
+	}
+	if validationErr.Len() == 0 {
+		return nil
+	}
 
-	records := make([]ValidationErrorOutput, 0, err.Len())
-	for _, field := range err.Fields() {
+	issues := validationErr.ByField()
+
+	records := make([]ValidationErrorOutput, 0, validationErr.Len())
+	for _, field := range validationErr.Fields() {
 		for _, issue := range issues[field] {
 			records = append(records, ValidationErrorOutput{
 				Valid:   false,

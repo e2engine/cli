@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	telemetryclient "github.com/e2engine/telemetry-go"
 	"github.com/spf13/cobra"
 
 	environmentcommand "github.com/e2engine/cli/internal/command/environment"
@@ -30,10 +31,11 @@ func newCreateCommand(provider serviceProvider, outputSettings *output.Settings)
 
 func newCreateEnvironmentCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "environment <spec-path>",
-		Aliases: []string{"env"},
-		Short:   "Create a new environment from a given specification.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "environment <spec-path>",
+		Aliases:     []string{"env"},
+		Short:       "Create a new environment from a given specification.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationEnvironmentCreate),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")
@@ -63,10 +65,11 @@ func newCreateEnvironmentCommand(provider serviceProvider, outputSettings *outpu
 
 func newCreateTestCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "test <spec-path>",
-		Aliases: []string{"t"},
-		Short:   "Create a new test from a given specification.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "test <spec-path>",
+		Aliases:     []string{"t"},
+		Short:       "Create a new test from a given specification.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationTestCreate),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")
@@ -96,10 +99,11 @@ func newCreateTestCommand(provider serviceProvider, outputSettings *output.Setti
 
 func newCreateTestSuiteCommand(provider serviceProvider, outputSettings *output.Settings) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "testsuite <spec-path>",
-		Aliases: []string{"ts"},
-		Short:   "Create a new test suite from a given specification.",
-		Args:    cobra.ExactArgs(1),
+		Use:         "testsuite <spec-path>",
+		Aliases:     []string{"ts"},
+		Short:       "Create a new test suite from a given specification.",
+		Args:        cobra.ExactArgs(1),
+		Annotations: telemetryOperationAnnotations(telemetryclient.OperationSuiteCreate),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
 			settings := withDefaultOutputFormat(outputSettings, "table")

@@ -13,8 +13,17 @@ import (
 
 // Run starts the internal runner process and serves test jobs received over
 // the configured socket transport until the job stream ends or the context is canceled.
-func Run(ctx context.Context) error {
-	cfg, err := service.LoadConfig(ctx)
+func Run(
+	ctx context.Context,
+	listenInterface string,
+	hosts map[string]string,
+) error {
+	cfg, err := service.LoadConfig(
+		ctx,
+		&service.ConfigOverrides{
+			ListenInterface: listenInterface,
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -38,12 +47,14 @@ func Run(ctx context.Context) error {
 		logger,
 		repositories,
 		runnerJobs,
+		hosts,
 	)
 	if err != nil {
 		return err
 	}
 
 	receiver := socket.NewReceiver(
+		cfg.Transport.Socket,
 		cfg.Transport.Address,
 	)
 

@@ -17,6 +17,7 @@ import (
 	core "github.com/e2engine/core/api"
 	execute "github.com/e2engine/core/execute"
 	model "github.com/e2engine/core/model"
+	telemetry_go "github.com/e2engine/telemetry-go"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -624,6 +625,72 @@ func (m *MockrunnerLauncher) Start(ctx context.Context) error {
 func (mr *MockrunnerLauncherMockRecorder) Start(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockrunnerLauncher)(nil).Start), ctx)
+}
+
+// MockTelemetryClient is a mock of TelemetryClient interface.
+type MockTelemetryClient struct {
+	ctrl     *gomock.Controller
+	recorder *MockTelemetryClientMockRecorder
+	isgomock struct{}
+}
+
+// MockTelemetryClientMockRecorder is the mock recorder for MockTelemetryClient.
+type MockTelemetryClientMockRecorder struct {
+	mock *MockTelemetryClient
+}
+
+// NewMockTelemetryClient creates a new mock instance.
+func NewMockTelemetryClient(ctrl *gomock.Controller) *MockTelemetryClient {
+	mock := &MockTelemetryClient{ctrl: ctrl}
+	mock.recorder = &MockTelemetryClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockTelemetryClient) EXPECT() *MockTelemetryClientMockRecorder {
+	return m.recorder
+}
+
+// Initialize mocks base method.
+func (m *MockTelemetryClient) Initialize(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Initialize", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Initialize indicates an expected call of Initialize.
+func (mr *MockTelemetryClientMockRecorder) Initialize(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Initialize", reflect.TypeOf((*MockTelemetryClient)(nil).Initialize), ctx)
+}
+
+// IsDisabled mocks base method.
+func (m *MockTelemetryClient) IsDisabled() bool {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsDisabled")
+	ret0, _ := ret[0].(bool)
+	return ret0
+}
+
+// IsDisabled indicates an expected call of IsDisabled.
+func (mr *MockTelemetryClientMockRecorder) IsDisabled() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsDisabled", reflect.TypeOf((*MockTelemetryClient)(nil).IsDisabled))
+}
+
+// SendEvents mocks base method.
+func (m *MockTelemetryClient) SendEvents(ctx context.Context, events []telemetry_go.Event) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendEvents", ctx, events)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendEvents indicates an expected call of SendEvents.
+func (mr *MockTelemetryClientMockRecorder) SendEvents(ctx, events any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendEvents", reflect.TypeOf((*MockTelemetryClient)(nil).SendEvents), ctx, events)
 }
 
 // Mockcloser is a mock of closer interface.

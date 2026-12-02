@@ -6,16 +6,15 @@ import (
 
 	runtimeconfig "github.com/e2engine/core/execute/runtime/config"
 	coremodel "github.com/e2engine/core/model"
-	"github.com/e2engine/core/pkg/keys"
 	"github.com/e2engine/core/pkg/log"
 	"github.com/e2engine/core/scheduler"
 	"github.com/e2engine/core/transport"
 	dbconfig "github.com/e2engine/repository/sqlite/config"
 	runnerconfig "github.com/e2engine/runner-local/pkg/config"
+	telemetry "github.com/e2engine/telemetry-go"
 	configlib "github.com/ygrebnov/config"
 	"github.com/ygrebnov/errorc"
 	loglib "github.com/ygrebnov/log"
-	logconfig "github.com/ygrebnov/log/pkg/config"
 
 	"github.com/e2engine/cli/pkg/errors"
 )
@@ -31,7 +30,8 @@ type Config struct {
 	Runtime   *runtimeconfig.Config `json:"runtime" yaml:"runtime" default:"dive" validateElem:"omitempty"`
 	Scheduler *scheduler.Config     `json:"scheduler" yaml:"scheduler" default:"dive" validateElem:"omitempty"`
 	Runner    *runnerconfig.Config  `json:"runner" yaml:"runner" default:"dive" validateElem:"omitempty"`
-	Transport *transport.Config     `json:"transport,omitempty" yaml:"transport,omitempty" validateElem:"omitempty"`
+	Transport *transport.Config     `json:"transport,omitempty" yaml:"transport,omitempty" default:"dive" validateElem:"omitempty"`
+	Telemetry *telemetry.Config     `json:"telemetry,omitempty" yaml:"telemetry,omitempty" default:"dive"`
 }
 
 func (c *Config) Validate(ctx context.Context) error {
@@ -64,34 +64,55 @@ func GetDefaultLoggerConfig() (*loglib.Config, error) {
 	}
 
 	if err := cfg.ApplyDefaults(); err != nil {
-		return nil, errorc.With(
-			errors.ErrCannotConfigureLogger,
-			errorc.Error(keys.Cause, err),
-		)
+		return nil, errorc.WithCause(errors.ErrCannotConfigureLogger, err)
 	}
 
 	return cfg, nil
 }
 
-func Load(ctx context.Context, logger log.Logger) (*Config, error) {
-	var cfg Config
-	if err := configlib.Load(
-		ctx,
-		&cfg,
+type overrides struct {
+	ListenInterface string
+}
+
+type Overrides func(*overrides)
+
+func WithListenInterface(listenInterface string) Overrides {
+	return func(o *overrides) {
+		if listenInterface == "" {
+			return
+		}
+		o.ListenInterface = listenInterface
+	}
+}
+
+func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, error) {
+	ctrl, err := configlib.NewController[Config](
 		configlib.WithEnvPrefix(strings.ToUpper(appName)),
 		configlib.WithAppName(appName),
-		configlib.WithValidationRules(
-			append(
-				logconfig.GetValidationRules(),
-				coremodel.GetValidationRules()...,
-			)...,
-		),
+		configlib.WithValidationRules(append(
+			coremodel.GetValidationRules(),
+			dbconfig.GetValidationRules()...,
+		)...),
 		configlib.WithLogger(logger),
-	); err != nil {
-		return nil, errorc.With(
-			errors.ErrCannotLoadConfig,
-			errorc.Error(keys.Cause, err),
-		)
+	)
+	if err != nil {
+		return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
+	}
+
+	var cfg Config
+	if err := ctrl.Load(ctx, &cfg); err != nil {
+		return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
+	}
+
+	var resolvedOverrides overrides
+	for _, override := range o {
+		override(&resolvedOverrides)
+	}
+
+	if applyOverrides(ctrl, &resolvedOverrides) {
+		if err := ctrl.Validate(ctx); err != nil {
+			return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
+		}
 	}
 
 	if err := cfg.Validate(ctx); err != nil {
@@ -99,4 +120,17 @@ func Load(ctx context.Context, logger log.Logger) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+func applyOverrides(ctrl *configlib.Controller[Config], overrides *overrides) bool {
+	if overrides == nil {
+		return false
+	}
+
+	if overrides.ListenInterface != "" {
+		ctrl.Set("Runtime.E2EngineListenInterface", overrides.ListenInterface)
+		return true
+	}
+
+	return false
 }

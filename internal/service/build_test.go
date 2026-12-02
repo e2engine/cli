@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/e2engine/core/execute"
@@ -66,6 +68,13 @@ func TestGetDataDir_TrimsEnvironment(t *testing.T) {
 			got,
 			want,
 		)
+	}
+}
+
+func TestGetDataDir_RejectsRelativeEnvironment(t *testing.T) {
+	t.Setenv("E2ENGINE_DATA_DIR", "relative/data")
+	if _, err := getDataDir(); err == nil {
+		t.Fatal("accepted relative data directory")
 	}
 }
 
@@ -151,7 +160,7 @@ func TestBuildLogger_DefaultConfig(t *testing.T) {
 }
 
 func TestBuildRepositories(t *testing.T) {
-	dataDir := t.TempDir()
+	dataDir := filepath.Join(t.TempDir(), "e2engine")
 	t.Setenv("E2ENGINE_DATA_DIR", dataDir)
 
 	cfg := &config.Config{
@@ -193,5 +202,113 @@ func TestBuildRepositories(t *testing.T) {
 	}
 	if repositories.TestExecution == nil {
 		t.Error("repositories.TestExecution = nil")
+	}
+}
+
+func TestBuildRepositoriesRejectsUnsafeDBName(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("E2ENGINE_DATA_DIR", dataDir)
+	cfg := &config.Config{DB: &dbconfig.Config{Name: "../outside.sqlite", Driver: "sqlite"}}
+	repos, closer, err := BuildRepositories(context.Background(), cfg)
+	if err == nil || closer != nil || repos.Environment != nil {
+		t.Fatalf("BuildRepositories() = %v, %v, %v; want rejection", repos, closer, err)
+	}
+}
+
+func TestBuildRepositoriesRejectsDBSymlink(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("E2ENGINE_DATA_DIR", dataDir)
+	target := filepath.Join(t.TempDir(), "target.sqlite")
+	if err := os.WriteFile(target, []byte("preserve"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dataDir, "e2engine.sqlite")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	cfg := &config.Config{DB: &dbconfig.Config{Name: "e2engine.sqlite", Driver: "sqlite"}}
+	_, closer, err := BuildRepositories(context.Background(), cfg)
+	if err == nil || closer != nil {
+		t.Fatalf("BuildRepositories() closer = %v, error = %v; want rejection", closer, err)
+	}
+	content, err := os.ReadFile(target)
+	if err != nil || string(content) != "preserve" {
+		t.Fatalf("target changed: %q, %v", content, err)
+	}
+}
+
+func TestBuildRepositoriesRejectsDSNInDataDir(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "data?mode=memory")
+	t.Setenv("E2ENGINE_DATA_DIR", dataDir)
+	cfg := &config.Config{DB: &dbconfig.Config{Name: "e2engine.sqlite", Driver: "sqlite"}}
+	_, closer, err := BuildRepositories(context.Background(), cfg)
+	if err == nil || closer != nil {
+		t.Fatalf("BuildRepositories() closer = %v, error = %v; want rejection", closer, err)
+	}
+}
+
+func TestPrepareDataDirPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits are not Windows ACLs")
+	}
+	path := filepath.Join(t.TempDir(), "data")
+	if err := prepareDataDir(path, false); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o700 {
+		t.Fatalf("data directory mode = %o, want 700", got)
+	}
+}
+
+func TestPrepareDataDirRejectsPublicDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits are not Windows ACLs")
+	}
+	path := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDataDir(path, false); err == nil {
+		t.Fatal("accepted public data directory")
+	}
+}
+
+func TestPrepareDataDirMigratesDefault(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits are not Windows ACLs")
+	}
+	path := filepath.Join(t.TempDir(), "e2engine")
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareDataDir(path, true); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o700 {
+		t.Fatalf("data directory mode = %o, want 700", got)
+	}
+}
+
+func TestPrepareDataDirRejectsSymlink(t *testing.T) {
+	target := t.TempDir()
+	link := filepath.Join(t.TempDir(), "data")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := prepareDataDir(link, false); err == nil {
+		t.Fatal("accepted symlink data directory")
 	}
 }

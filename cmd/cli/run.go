@@ -18,6 +18,18 @@ func newRunCommand(provider serviceProvider, outputSettings *output.Settings) *c
 		Args:  cobra.NoArgs,
 	}
 
+	cmd.PersistentFlags().String(
+		"listen-interface",
+		"",
+		"Override the E2Engine listening interface for this run",
+	)
+
+	cmd.PersistentFlags().StringArray(
+		"host",
+		nil,
+		"Map an outgoing hostname to another host (repeatable: --host name=address)",
+	)
+
 	cmd.AddCommand(
 		newRunTestCommand(provider, outputSettings),
 		newRunTestSuiteCommand(provider, outputSettings),

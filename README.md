@@ -49,6 +49,32 @@ scoop install e2engine
 make build-cli
 ```
 
+Development builds target the local telemetry service at `http://127.0.0.1:3000`.
+Use `make build-cli BUILD_PROFILE=production VERSION=<version>` to embed
+`https://telemetry.e2engine.dev` in a production binary. GoReleaser releases
+already embed that production URL. `TELEMETRY_BASE_URL` can override the
+profile default for a local build.
+
+See [E2Engine CLI Privacy](PRIVACY.md) for telemetry details and the opt-out.
+
+Build the binary used by the E2E test repository:
+
+```bash
+make build-cli-e2e
+```
+
+By default, this writes `bin/e2engine-e2e` with the E2E version and telemetry endpoint. Set `E2E_CLI_PATH` when the test checkout expects the binary at another path.
+
+Build the `e2engine:local` Docker image for E2E tests:
+
+```bash
+make build-image-e2e
+```
+
+This uses the E2E version and the telemetry mock at `http://telemetry-http:9000`
+inside the Docker network. Override `E2E_DOCKER_TELEMETRY_BASE_URL` if the mock
+has a different network address.
+
 ## Development
 
 Run tests:
@@ -75,17 +101,12 @@ Run the complete verification suite:
 make verify
 ```
 
-## E2Engine
+## Links
 
-This repository is part of E2Engine.
-
-- [core](https://github.com/e2engine/core) — core domain model, execution logic, and public APIs
-- [repository](https://github.com/e2engine/repository) — persistence implementations
-- [runner-local](https://github.com/e2engine/runner-local) — local test execution
-- [cli](https://github.com/e2engine/cli) — command-line interface
-- [tests](https://github.com/e2engine/tests) — end-to-end tests for E2Engine
-- [demo](https://github.com/e2engine/demo) — executable demonstration system and E2Engine usage examples
-- [instrumentation-go](https://github.com/e2engine/instrumentation-go) — Go instrumentation library for E2Engine
+- [E2Engine website](https://e2engine.dev)
+- [E2Engine documentation](https://e2engine.dev/docs)
+- [E2Engine CLI documentation](https://e2engine.dev/docs/using-e2engine/cli/)
+- [E2Engine on GitHub](https://github.com/e2engine)
 
 ## License
 

@@ -7,5 +7,6 @@
 /dist/
 /tools/bin/
 /tools/vendor/
+__pycache__/
 
 .DS_Store

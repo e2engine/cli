@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Service) ValidateEnvironment(ctx context.Context, specPath string) (*model.Environment, error) {
-	env, err := fs.Load[model.Environment](specPath)
+	env, err := fs.Load[model.Environment](specPath, model.EntityKindEnvironment)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (s *Service) ListEnvironments(ctx context.Context, params *ListEnvironments
 }
 
 func (s *Service) CreateEnvironment(ctx context.Context, specPath string) (*model.Environment, error) {
-	env, err := fs.Load[model.Environment](specPath)
+	env, err := fs.Load[model.Environment](specPath, model.EntityKindEnvironment)
 	if err != nil {
 		return nil, err
 	}

@@ -2,11 +2,20 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"os"
+	"strings"
 	"testing"
 
+	coreerrors "github.com/e2engine/core/pkg/errors"
+	corekeys "github.com/e2engine/core/pkg/keys"
+	"github.com/ygrebnov/errorc"
+	"github.com/ygrebnov/model/validation"
 	"github.com/ygrebnov/render"
 
 	"github.com/e2engine/cli/internal/output"
+	"github.com/e2engine/cli/internal/service"
 )
 
 func newTestStreams() basicStreams {
@@ -14,6 +23,68 @@ func newTestStreams() basicStreams {
 		in:     bytes.NewReader(nil),
 		out:    new(bytes.Buffer),
 		errOut: new(bytes.Buffer),
+	}
+}
+
+type errorServiceProvider struct{ err error }
+
+func (p errorServiceProvider) Get(context.Context, *service.BuildServiceParams) (*service.Service, error) {
+	return nil, p.err
+}
+
+func (errorServiceProvider) Close() error { return nil }
+
+func TestExecuteRootCommandRendersValidationError(t *testing.T) {
+	validationErr := &validation.Error{}
+	validationErr.Addf("Name", "min", errors.New("too short"))
+
+	err := errorc.With(
+		coreerrors.ErrInvalidSpec,
+		errorc.String(corekeys.SpecKind, "environment"),
+		errorc.Error(corekeys.Validation, validationErr),
+	)
+
+	previousArgs := os.Args
+	t.Cleanup(func() {
+		os.Args = previousArgs
+		resetRootSettings()
+	})
+
+	for _, tt := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{
+			name: "normal",
+			args: []string{"validate", "environment", "spec.yml"},
+			want: "invalid spec, spec.kind: environment, fields: Name, validation: too short\n",
+		},
+		{
+			name: "verbose",
+			args: []string{"--verbose", "validate", "environment", "spec.yml"},
+			want: "field: Name",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			resetRootSettings()
+			os.Args = append([]string{appName}, tt.args...)
+
+			streams := newTestStreams()
+			code := executeRootCommand(
+				t.Context(),
+				streams,
+				providers{base: errorServiceProvider{err: err}},
+			)
+			if code != 1 {
+				t.Fatalf("executeRootCommand() = %d, want 1", code)
+			}
+
+			got := streams.errOut.(*bytes.Buffer).String()
+			if !strings.Contains(got, tt.want) {
+				t.Errorf("stderr = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

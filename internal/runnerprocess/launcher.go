@@ -2,9 +2,11 @@ package runnerprocess
 
 import (
 	"context"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
+	"sort"
 	"time"
 
 	corekeys "github.com/e2engine/core/pkg/keys"
@@ -14,14 +16,25 @@ import (
 )
 
 type Launcher struct {
-	address string
-	logger  log.Logger
+	address         string
+	logger          log.Logger
+	listenInterface string
+	hosts           map[string]string
 }
 
-func NewLauncher(address string, logger log.Logger) *Launcher {
+func NewLauncher(
+	address string,
+	logger log.Logger,
+	listenInterface string,
+	hosts map[string]string,
+) *Launcher {
 	return &Launcher{
 		address: address,
-		logger:  logger.With(log.String(corekeys.Component, "runnerprocess-launcher")),
+		logger: logger.With(
+			log.String(corekeys.Component, "runnerprocess-launcher"),
+		),
+		listenInterface: listenInterface,
+		hosts:           maps.Clone(hosts),
 	}
 }
 
@@ -31,9 +44,29 @@ func (l *Launcher) Start(ctx context.Context) error {
 		return err
 	}
 
+	args := []string{
+		"internal-runner",
+		"--listen-interface",
+		l.listenInterface,
+	}
+
+	hostnames := make([]string, 0, len(l.hosts))
+	for hostname := range l.hosts {
+		hostnames = append(hostnames, hostname)
+	}
+	sort.Strings(hostnames)
+
+	for _, hostname := range hostnames {
+		args = append(
+			args,
+			"--host",
+			hostname+"="+l.hosts[hostname],
+		)
+	}
+
 	cmd := exec.Command(
 		executable,
-		"internal-runner",
+		args...,
 	)
 
 	if err := cmd.Start(); err != nil {
