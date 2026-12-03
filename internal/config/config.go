@@ -113,6 +113,10 @@ func Load(ctx context.Context, logger log.Logger, o ...Overrides) (*Config, erro
 		if err := ctrl.Validate(ctx); err != nil {
 			return nil, errorc.WithCause(errors.ErrCannotLoadConfig, err)
 		}
+
+		// Set updates the controller state; apply the validated value to the
+		// configuration returned to the caller as well.
+		cfg.Runtime.E2EngineListenInterface = resolvedOverrides.ListenInterface
 	}
 
 	if err := cfg.Validate(ctx); err != nil {
